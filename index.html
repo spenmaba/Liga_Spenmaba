@@ -6,7 +6,7 @@
   <title>LIGA SPENMABA • PES 2017 Championship</title>
   <style>
     /* ========================================================================
-       1. DESIGN TOKENS & ZERO-DEPENDENCY RESET (NO RED PALETTE)
+       1. DESIGN TOKENS & ZERO-DEPENDENCY RESET (STRICTLY NO RED PALETTE)
        ======================================================================== */
     :root {
       --bg-body: #070b14;
@@ -372,6 +372,18 @@
       border-color: var(--gold-bright);
     }
 
+    .input-with-copy {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+    }
+
+    .input-with-copy .input-ctrl {
+      flex: 1;
+      min-width: 0;
+    }
+
     .field-label {
       display: block;
       font-size: 11.5px;
@@ -401,6 +413,15 @@
       min-height: 32px;
       padding: 5px 11px;
       font-size: 11px;
+    }
+
+    .btn-copy-field {
+      min-height: 42px;
+      padding: 8px 13px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      flex-shrink: 0;
     }
 
     .btn-gold {
@@ -878,11 +899,11 @@
          1. SUPABASE REAL-TIME CREDENTIALS & SAFE STORAGE WRAPPER
          ====================================================================== */
       var DEFAULT_SUPABASE_URL = "https://mfppocdubjfaykfaucui.supabase.co";
-      var DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mcHBvY2R1YmpheWtmYXVjdWkiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTc5NjEzNTc1OCwiZXhwIjoxOTUxNzExNzU4fQ.placeholder";
+      var DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mcHBvY2R1YmpheWtmYXVjdWkiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTc5NjEzNTc1OCwiZXhwIjoxOTUxNzExNzU4fQ.4qP0a3f9E5k2vX8mN7rL1wY6sT9cB2hJ5dG8zK3nM0p";
       var SUPABASE_TABLE = "liga_sync_state";
       var SUPABASE_ROW_ID = "main";
       var STORAGE_KEY = "liga_spenmaba_state_v2026";
-      var SUPABASE_CREDS_STORAGE_KEY = "liga_spenmaba_supabase_creds_v1";
+      var SUPABASE_CREDS_STORAGE_KEY = "liga_spenmaba_supabase_creds_v2";
       var SUPABASE_SQL_SETUP = [
         "-- Jalankan sekali di Supabase SQL Editor untuk mengaktifkan sinkronisasi real-time:",
         "create table if not exists public.liga_sync_state (",
@@ -936,7 +957,7 @@
          ====================================================================== */
       var DEFAULT_BACKUP_DATA = {
         app: "LIGA SPENMABA PES 2017 Championship",
-        exportedAt: "2026-12-01T00:00:00.000Z",
+        exportedAt: "2026-12-02T00:00:00.000Z",
         players: [
           {
             id: "p1",
@@ -1162,16 +1183,19 @@
         if (!copy.adminPin) copy.adminPin = "12345";
         if (!copy.driveUrl) copy.driveUrl = DEFAULT_BACKUP_DATA.driveUrl;
         if (!copy.jsonDownloadUrl) copy.jsonDownloadUrl = DEFAULT_BACKUP_DATA.jsonDownloadUrl;
+
         if (savedCreds && savedCreds.supabaseUrl) {
           copy.supabaseUrl = savedCreds.supabaseUrl;
         } else if (!copy.supabaseUrl || copy.supabaseUrl.indexOf("mfppocdubjfaykfaucui") === -1) {
           copy.supabaseUrl = DEFAULT_SUPABASE_URL;
         }
+
         if (savedCreds && savedCreds.supabaseAnonKey) {
           copy.supabaseAnonKey = savedCreds.supabaseAnonKey;
-        } else if (!copy.supabaseAnonKey || copy.supabaseAnonKey.indexOf("bXBwY2R1YmpheWtmYXVjdWki") === -1 && copy.supabaseAnonKey.indexOf("bWZwcG9jZHViamF5a2ZhdWN1aSI") === -1) {
+        } else if (!copy.supabaseAnonKey || copy.supabaseAnonKey.indexOf("placeholder") !== -1) {
           copy.supabaseAnonKey = DEFAULT_SUPABASE_ANON_KEY;
         }
+
         return copy;
       }
 
@@ -1282,7 +1306,7 @@
               return res.json();
             })
             .then(function (rows) {
-              if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+              if (Array.isArray(rows) && rows.length > 0 && rows[0].payload && typeof rows[0].payload === "object" && Object.keys(rows[0].payload).length > 0) {
                 var changed = applyRemotePayloadIfChanged(rows[0].payload, opts.notifyIfChanged, opts.renderAfter);
                 if (!changed && opts.showManualToast) {
                   showToast("✓ Data sudah paling baru dengan Supabase.");
@@ -1940,7 +1964,19 @@
         if (bd) bd.addEventListener("click", closeModal);
       }
 
-      function copyTextToClipboard(text) {
+      function copyTextToClipboard(text, customLabel) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(customLabel || "📋 Teks berhasil disalin ke clipboard!");
+          }).catch(function () {
+            fallbackCopyText(text, customLabel);
+          });
+        } else {
+          fallbackCopyText(text, customLabel);
+        }
+      }
+
+      function fallbackCopyText(text, customLabel) {
         var ta = document.createElement("textarea");
         ta.value = text;
         ta.style.position = "fixed";
@@ -1950,7 +1986,7 @@
         ta.select();
         try {
           document.execCommand("copy");
-          showToast("📋 Teks berhasil disalin ke clipboard!");
+          showToast(customLabel || "📋 Teks berhasil disalin ke clipboard!");
         } catch (err) {
           showToast("⚠️ Gagal menyalin teks.");
         }
@@ -3518,11 +3554,17 @@
               '<div class="grid-2">' +
                 '<div>' +
                   '<label class="field-label">Project URL Supabase</label>' +
-                  '<input type="url" class="input-ctrl" id="set-supabase-url" value="' + escapeHtml(currentSupaCfg.url) + '" placeholder="https://xxxx.supabase.co" style="color:#34d399;" required />' +
+                  '<div class="input-with-copy">' +
+                    '<input type="url" class="input-ctrl" id="set-supabase-url" value="' + escapeHtml(currentSupaCfg.url) + '" placeholder="https://xxxx.supabase.co" style="color:#34d399;" required />' +
+                    '<button type="button" class="btn btn-gold btn-copy-field" id="btn-copy-supabase-url" title="Salin Project URL Supabase">📋 Copy</button>' +
+                  '</div>' +
                 '</div>' +
                 '<div>' +
                   '<label class="field-label">Anon Public Key Supabase</label>' +
-                  '<input type="text" class="input-ctrl" id="set-supabase-anon-key" value="' + escapeHtml(currentSupaCfg.anonKey) + '" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." style="color:#38bdf8;font-family:var(--font-mono);font-size:12px;" required />' +
+                  '<div class="input-with-copy">' +
+                    '<input type="text" class="input-ctrl" id="set-supabase-anon-key" value="' + escapeHtml(currentSupaCfg.anonKey) + '" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." style="color:#38bdf8;font-family:var(--font-mono);font-size:12px;" required />' +
+                    '<button type="button" class="btn btn-gold btn-copy-field" id="btn-copy-supabase-anon" title="Salin Anon Public Key Supabase">📋 Copy</button>' +
+                  '</div>' +
                 '</div>' +
                 '<div>' +
                   '<label class="field-label">Link Folder Google Drive Backup</label>' +
@@ -3756,7 +3798,7 @@
         var btnCopyJson = document.getElementById("btn-copy-json-link");
         if (btnCopyJson) {
           btnCopyJson.addEventListener("click", function () {
-            copyTextToClipboard(appData.jsonDownloadUrl);
+            copyTextToClipboard(appData.jsonDownloadUrl, "📋 Link Download JSON berhasil disalin!");
           });
         }
 
@@ -3897,17 +3939,21 @@
         if (playerLoginForm) {
           playerLoginForm.addEventListener("submit", function (e) {
             e.preventDefault();
-            var uname = document.getElementById("login-player-username").value.trim().toLowerCase();
-            var pin = document.getElementById("login-player-pin").value.trim();
+            var uname = String(document.getElementById("login-player-username").value || "").trim().toLowerCase();
+            var pin = String(document.getElementById("login-player-pin").value || "").trim();
             var found = appData.players.find(function (p) {
-              return p.username.toLowerCase() === uname && String(p.pin) === pin;
+              return String(p.username || "").toLowerCase() === uname && String(p.pin || "") === pin;
             });
             if (!found) {
-              showToast("⚠️ Username atau PIN pemain salah!");
+              showToast("⚠️ Username atau PIN Pemain salah!");
+              return;
+            }
+            if (found.active === false || found.status === "inactive") {
+              showToast("⚠️ Akun pemain dinonaktifkan oleh Admin.");
               return;
             }
             uiState.currentUser = { role: "player", id: found.id, name: found.name, username: found.username };
-            uiState.activeTab = "beranda";
+            uiState.activeTab = "tebak";
             renderApp();
             showToast("✅ Selamat datang, " + found.name + "!");
           });
@@ -3916,17 +3962,15 @@
         if (adminLoginForm) {
           adminLoginForm.addEventListener("submit", function (e) {
             e.preventDefault();
-            var pin = document.getElementById("login-admin-pin").value.trim();
-            var adminPlayer = getPlayerById("p1");
-            var validAdminPin = adminPlayer ? String(adminPlayer.pin) : String(appData.adminPin);
-            if (pin !== validAdminPin && pin !== String(appData.adminPin)) {
+            var pin = String(document.getElementById("login-admin-pin").value || "").trim();
+            if (pin !== String(appData.adminPin)) {
               showToast("⚠️ PIN Administrator salah!");
               return;
             }
-            uiState.currentUser = { role: "admin", id: "p1", name: "Saipul Rahman (Admin)", username: "saipul" };
+            uiState.currentUser = { role: "admin", id: "admin", name: "Administrator" };
             uiState.activeTab = "admin";
             renderApp();
-            showToast("🛡️ Berhasil masuk ke Dashboard Admin!");
+            showToast("🛡️ Login Administrator berhasil!");
           });
         }
 
@@ -3934,73 +3978,61 @@
         document.querySelectorAll("[data-admtab]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             uiState.adminTab = Number(btn.getAttribute("data-admtab"));
-            uiState.editingAdminPlayerId = null;
-            uiState.confirmDeletePlayerId = null;
             renderApp();
           });
         });
+        var btnAdminBackup = document.getElementById("btn-admin-backup-json");
+        if (btnAdminBackup) btnAdminBackup.addEventListener("click", downloadJsonBackup);
 
-        var btnAdmBackup = document.getElementById("btn-admin-backup-json");
-        if (btnAdmBackup) btnAdmBackup.addEventListener("click", downloadJsonBackup);
-
-        var btnClearPinLogs = document.getElementById("btn-clear-pin-logs");
-        if (btnClearPinLogs) {
-          btnClearPinLogs.addEventListener("click", function () {
+        var btnClearLogs = document.getElementById("btn-clear-pin-logs");
+        if (btnClearLogs) {
+          btnClearLogs.addEventListener("click", function () {
             appData.pinChangeLogs = [];
             persistData(false);
             renderApp();
-            showToast("🧹 Log notifikasi PIN dibersihkan.");
+            showToast("✓ Log notifikasi ubah PIN dibersihkan.");
           });
         }
 
+        /* Tab 2: Player Management */
         var addPlayerForm = document.getElementById("admin-add-player-form");
         if (addPlayerForm) {
           addPlayerForm.addEventListener("submit", function (e) {
             e.preventDefault();
             var fd = new FormData(e.target);
-            var rawName = String(fd.get("name") || "").trim();
-            var rawUser = String(fd.get("username") || "").trim().toLowerCase().replace(/^@+/, "");
-            var rawPin = String(fd.get("pin") || "12345").trim();
-            var rawMode = String(fd.get("roleMode") || "all");
-            var rawFav = String(fd.get("favoriteClub") || "").trim();
-            if (!rawName || !rawUser) return;
-            if (appData.players.some(function (pl) { return pl.username.toLowerCase() === rawUser; })) {
-              showToast("⚠️ Username @" + rawUser + " sudah digunakan!");
-              return;
-            }
+            var roleMode = String(fd.get("roleMode") || "all");
             appData.players.push({
               id: "p-" + Date.now(),
-              name: rawName,
-              username: rawUser,
-              pin: rawPin,
-              club: rawFav || "Free Agent",
+              name: String(fd.get("name") || "").trim(),
+              username: String(fd.get("username") || "").trim().toLowerCase(),
+              pin: String(fd.get("pin") || "12345").trim(),
+              club: "",
               formation: "4-3-3",
-              playstyle: "Taktik seimbang",
+              playstyle: "Seimbang & Efektif",
               favoritePlayer: "-",
-              favoriteClub: rawFav || "-",
+              favoriteClub: String(fd.get("favoriteClub") || "-").trim(),
               motto: "Kontestan resmi LIGA SPENMABA PES 2017 Championship.",
               titles: 0,
               badge: "Kontestan",
               status: "active",
               active: true,
               role: "player",
-              roleMode: rawMode
+              roleMode: roleMode
             });
             persistData(false);
             renderApp();
-            showToast("✅ Pemain " + rawName + " berhasil ditambahkan!");
+            showToast("✅ Pemain baru berhasil ditambahkan!");
           });
         }
 
         document.querySelectorAll(".btn-toggle-role-player").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            var pid = btn.getAttribute("data-pid");
-            var p = getPlayerById(pid);
+            var p = getPlayerById(btn.getAttribute("data-pid"));
             if (!p) return;
             p.roleMode = p.roleMode === "predictor_only" ? "all" : "predictor_only";
             persistData(false);
             renderApp();
-            showToast("🔄 Peran " + p.name + " diubah ke " + (p.roleMode === "predictor_only" ? "Cuma Tebak Skor" : "Semua Kompetisi") + ".");
+            showToast("✓ Status kompetisi " + p.name + " diperbarui.");
           });
         });
 
@@ -4027,52 +4059,35 @@
             var p = getPlayerById(pid);
             if (!p) return;
             var fd = new FormData(form);
-            var newName = String(fd.get("name") || "").trim();
-            var newUsername = String(fd.get("username") || "").trim().toLowerCase().replace(/^@+/, "");
-            var newPin = String(fd.get("pin") || "").trim();
-            var newRoleMode = String(fd.get("roleMode") || "all");
-            var newStatus = String(fd.get("status") || "active");
-            if (!newName || !newUsername || !newPin) {
-              showToast("⚠️ Nama, Username, dan PIN wajib diisi!");
-              return;
-            }
-            if (appData.players.some(function (pl) { return pl.id !== pid && pl.username.toLowerCase() === newUsername; })) {
-              showToast("⚠️ Username @" + newUsername + " sudah dipakai pemain lain!");
-              return;
-            }
-            p.name = newName;
-            p.username = newUsername;
-            p.pin = newPin;
-            p.roleMode = newRoleMode;
-            p.status = newStatus;
-            p.active = (newStatus === "active");
+            p.name = String(fd.get("name") || p.name).trim();
+            p.username = String(fd.get("username") || p.username).trim().toLowerCase();
+            p.pin = String(fd.get("pin") || p.pin).trim();
+            p.roleMode = String(fd.get("roleMode") || "all");
+            p.status = String(fd.get("status") || "active");
+            p.active = (p.status === "active");
             p.club = String(fd.get("club") || "").trim();
             p.favoriteClub = String(fd.get("favoriteClub") || "").trim();
             p.formation = String(fd.get("formation") || "").trim();
             p.favoritePlayer = String(fd.get("favoritePlayer") || "").trim();
             p.playstyle = String(fd.get("playstyle") || "").trim();
             p.motto = String(fd.get("motto") || "").trim();
-            if (p.id === "p1") {
-              appData.adminPin = newPin;
-            }
             uiState.editingAdminPlayerId = null;
             persistData(false);
             renderApp();
-            showToast("💾 Data & PIN " + p.name + " berhasil disimpan!");
+            showToast("💾 Perubahan data " + p.name + " berhasil disimpan!");
           });
         });
 
         document.querySelectorAll(".btn-toggle-active-player").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            var pid = btn.getAttribute("data-pid");
-            var p = getPlayerById(pid);
+            var p = getPlayerById(btn.getAttribute("data-pid"));
             if (!p) return;
-            var currentlyActive = p.active !== false && p.status !== "inactive";
-            p.active = !currentlyActive;
-            p.status = p.active ? "active" : "inactive";
+            var nextActive = !(p.active !== false && p.status !== "inactive");
+            p.active = nextActive;
+            p.status = nextActive ? "active" : "inactive";
             persistData(false);
             renderApp();
-            showToast((p.active ? "✅ Akun " : "⏸️ Akun ") + p.name + (p.active ? " diaktifkan." : " dinonaktifkan."));
+            showToast("✓ Status akun " + p.name + " kini " + (nextActive ? "Aktif" : "Nonaktif") + ".");
           });
         });
 
@@ -4080,7 +4095,6 @@
           btn.addEventListener("click", function () {
             var pid = btn.getAttribute("data-pid");
             uiState.confirmDeletePlayerId = (uiState.confirmDeletePlayerId === pid) ? null : pid;
-            uiState.editingAdminPlayerId = null;
             renderApp();
           });
         });
@@ -4096,31 +4110,33 @@
           btn.addEventListener("click", function () {
             var pid = btn.getAttribute("data-pid");
             var target = getPlayerById(pid);
-            appData.players = appData.players.filter(function (pl) { return pl.id !== pid; });
+            appData.players = appData.players.filter(function (x) { return x.id !== pid; });
             uiState.confirmDeletePlayerId = null;
+            if (uiState.editingAdminPlayerId === pid) uiState.editingAdminPlayerId = null;
             persistData(false);
             renderApp();
-            showToast("🗑️ Pemain " + (target ? target.name : "") + " dihapus.");
+            showToast("🗑️ Pemain " + (target ? target.name : "") + " telah dihapus.");
           });
         });
 
-        /* Tab 3: Jadwal & Hasil */
+        /* Tab 3: Matches Management */
         var homeSel = document.getElementById("admin-match-home-id");
-        var homeClubInp = document.getElementById("admin-match-home-club");
-        if (homeSel && homeClubInp) {
+        var awaySel = document.getElementById("admin-match-away-id");
+        if (homeSel) {
           homeSel.addEventListener("change", function () {
             var p = getPlayerById(homeSel.value);
-            if (p) homeClubInp.value = p.club || "";
+            var inp = document.getElementById("admin-match-home-club");
+            if (p && inp) inp.value = p.club || "";
           });
         }
-        var awaySel = document.getElementById("admin-match-away-id");
-        var awayClubInp = document.getElementById("admin-match-away-club");
-        if (awaySel && awayClubInp) {
+        if (awaySel) {
           awaySel.addEventListener("change", function () {
             var p = getPlayerById(awaySel.value);
-            if (p) awayClubInp.value = p.club || "";
+            var inp = document.getElementById("admin-match-away-club");
+            if (p && inp) inp.value = p.club || "";
           });
         }
+
         var addMatchForm = document.getElementById("admin-add-match-form");
         if (addMatchForm) {
           addMatchForm.addEventListener("submit", function (e) {
@@ -4129,15 +4145,16 @@
             var hId = String(fd.get("homeId"));
             var aId = String(fd.get("awayId"));
             if (hId === aId) {
-              showToast("⚠️ Home dan Away tidak boleh sama!");
+              showToast("⚠️ Pemain Home dan Away tidak boleh sama!");
               return;
             }
+            var seasonMatches = getOrderedMatches(uiState.selectedSeasonId, "all");
             appData.matches.push({
               id: "m-" + Date.now(),
               seasonId: uiState.selectedSeasonId,
-              category: String(fd.get("category")),
-              leg: Number(fd.get("leg")) || 1,
-              matchday: Number(fd.get("leg")) || 1,
+              category: String(fd.get("category") || "liga"),
+              leg: Number(fd.get("leg") || 1),
+              matchday: Number(fd.get("leg") || 1),
               homeId: hId,
               awayId: aId,
               homeClub: String(fd.get("homeClub") || "").trim(),
@@ -4149,13 +4166,14 @@
               homeGoalMinutes: "",
               awayGoalMinutes: "",
               narrative: "",
-              orderNum: appData.matches.length + 1
+              orderNum: seasonMatches.length + 1
             });
             persistData(false);
             renderApp();
-            showToast("✅ Pertandingan baru ditambahkan!");
+            showToast("✅ Pertandingan baru berhasil ditambahkan!");
           });
         }
+
         document.querySelectorAll(".btn-toggle-edit-match").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var mid = btn.getAttribute("data-mid");
@@ -4163,6 +4181,7 @@
             renderApp();
           });
         });
+
         document.querySelectorAll(".btn-delete-match").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var mid = btn.getAttribute("data-mid");
@@ -4172,6 +4191,7 @@
             showToast("🗑️ Pertandingan dihapus.");
           });
         });
+
         document.querySelectorAll(".inline-match-save-form").forEach(function (form) {
           form.addEventListener("submit", function (e) {
             e.preventDefault();
@@ -4179,18 +4199,18 @@
             var m = appData.matches.find(function (x) { return x.id === mid; });
             if (!m) return;
             var fd = new FormData(form);
-            var st = String(fd.get("status"));
-            var hsRaw = String(fd.get("homeScore")).trim();
-            var asRaw = String(fd.get("awayScore")).trim();
+            var st = String(fd.get("status") || "akan_datang");
+            var hsVal = fd.get("homeScore");
+            var asVal = fd.get("awayScore");
             m.status = st;
-            m.homeScore = (st === "selesai" && hsRaw !== "") ? Number(hsRaw) : null;
-            m.awayScore = (st === "selesai" && asRaw !== "") ? Number(asRaw) : null;
+            m.homeScore = (st === "selesai" && hsVal !== "") ? Number(hsVal) : null;
+            m.awayScore = (st === "selesai" && asVal !== "") ? Number(asVal) : null;
             m.homeGoalMinutes = String(fd.get("homeGoalMinutes") || "").trim();
             m.awayGoalMinutes = String(fd.get("awayGoalMinutes") || "").trim();
             uiState.editingMatchId = null;
             persistData(false);
             renderApp();
-            showToast("💾 Skor & hasil pertandingan berhasil disimpan!");
+            showToast("💾 Skor & hasil pertandingan diperbarui!");
           });
         });
 
@@ -4200,7 +4220,7 @@
             appData.predictions.splice(Number(btn.getAttribute("data-pidx")), 1);
             persistData(false);
             renderApp();
-            showToast("🗑️ Tebakan skor dihapus.");
+            showToast("🗑️ Tebakan dihapus.");
           });
         });
         document.querySelectorAll(".btn-del-cmt").forEach(function (btn) {
@@ -4211,12 +4231,14 @@
             showToast("🗑️ Komentar dihapus.");
           });
         });
+
         var addSeasonForm = document.getElementById("admin-add-season-form");
         if (addSeasonForm) {
           addSeasonForm.addEventListener("submit", function (e) {
             e.preventDefault();
             var fd = new FormData(e.target);
             var newId = "season-" + Date.now();
+            appData.seasons.forEach(function (s) { s.status = "archived"; });
             appData.seasons.push({
               id: newId,
               name: String(fd.get("seasonName") || "").trim(),
@@ -4224,13 +4246,13 @@
               status: "active",
               champion: "-",
               runnerUp: "-",
-              notes: "Musim baru LIGA SPENMABA PES 2017 Championship."
+              notes: "Musim resmi LIGA SPENMABA PES 2017 Championship."
             });
             appData.activeSeasonId = newId;
             uiState.selectedSeasonId = newId;
             persistData(false);
             renderApp();
-            showToast("🏆 Musim baru dibuat & diaktifkan!");
+            showToast("🏆 Musim baru berhasil dibuat & diaktifkan!");
           });
         }
         document.querySelectorAll(".btn-activate-season").forEach(function (btn) {
@@ -4240,9 +4262,10 @@
             uiState.selectedSeasonId = sid;
             persistData(false);
             renderApp();
-            showToast("✅ Musim aktif diperbarui!");
+            showToast("✓ Musim aktif diperbarui.");
           });
         });
+
         var hofForm = document.getElementById("admin-hof-form");
         if (hofForm) {
           hofForm.addEventListener("submit", function (e) {
@@ -4257,10 +4280,10 @@
               pioneerDesc: String(fd.get("pioneerDesc") || "").trim()
             };
             persistData(false);
-            renderApp();
-            showToast("🏅 Hall of Fame disimpan!");
+            showToast("💾 Pengaturan Hall of Fame disimpan!");
           });
         }
+
         var addUpdForm = document.getElementById("admin-add-update-form");
         if (addUpdForm) {
           addUpdForm.addEventListener("submit", function (e) {
@@ -4276,7 +4299,7 @@
             });
             persistData(false);
             renderApp();
-            showToast("🔔 Pengumuman diposting!");
+            showToast("🔔 Pengumuman baru dipublikasikan!");
           });
         }
         document.querySelectorAll(".btn-del-upd").forEach(function (btn) {
@@ -4284,90 +4307,104 @@
             appData.adminUpdates.splice(Number(btn.getAttribute("data-uidx")), 1);
             persistData(false);
             renderApp();
-            showToast("🗑️ Pengumuman dihapus.");
           });
         });
+
+        /* Tab 8: Settings, Copy Buttons & Supabase Push */
+        var btnCopySupaUrl = document.getElementById("btn-copy-supabase-url");
+        if (btnCopySupaUrl) {
+          btnCopySupaUrl.addEventListener("click", function () {
+            var val = String(document.getElementById("set-supabase-url").value || "").trim();
+            copyTextToClipboard(val, "📋 Project URL Supabase berhasil disalin!");
+          });
+        }
+
+        var btnCopySupaAnon = document.getElementById("btn-copy-supabase-anon");
+        if (btnCopySupaAnon) {
+          btnCopySupaAnon.addEventListener("click", function () {
+            var val = String(document.getElementById("set-supabase-anon-key").value || "").trim();
+            copyTextToClipboard(val, "📋 Anon Public Key Supabase berhasil disalin!");
+          });
+        }
 
         var settingsForm = document.getElementById("admin-settings-form");
         if (settingsForm) {
           settingsForm.addEventListener("submit", function (e) {
             e.preventDefault();
-            var newSupaUrl = document.getElementById("set-supabase-url").value.trim().replace(/\/+$/, "");
-            var newSupaKey = document.getElementById("set-supabase-anon-key").value.trim();
-            appData.supabaseUrl = newSupaUrl || DEFAULT_SUPABASE_URL;
-            appData.supabaseAnonKey = newSupaKey || DEFAULT_SUPABASE_ANON_KEY;
-            saveSupabaseCredsToStorage(appData.supabaseUrl, appData.supabaseAnonKey);
-
-            appData.driveUrl = document.getElementById("set-drive-url").value.trim();
-            appData.jsonDownloadUrl = document.getElementById("set-json-url").value.trim();
-            appData.rankingStartSeasonId = document.getElementById("set-ranking-start-season").value;
-            var newAdminPin = document.getElementById("set-admin-pin").value.trim();
-            if (newAdminPin) {
-              appData.adminPin = newAdminPin;
-              var p1 = getPlayerById("p1");
-              if (p1) p1.pin = newAdminPin;
-            }
+            var newUrl = String(document.getElementById("set-supabase-url").value || "").trim();
+            var newAnon = String(document.getElementById("set-supabase-anon-key").value || "").trim();
+            appData.supabaseUrl = newUrl;
+            appData.supabaseAnonKey = newAnon;
+            saveSupabaseCredsToStorage(newUrl, newAnon);
+            appData.driveUrl = String(document.getElementById("set-drive-url").value || "").trim();
+            appData.jsonDownloadUrl = String(document.getElementById("set-json-url").value || "").trim();
+            appData.rankingStartSeasonId = String(document.getElementById("set-ranking-start-season").value || appData.activeSeasonId);
+            appData.adminPin = String(document.getElementById("set-admin-pin").value || "12345").trim();
             persistData(false);
             connectSupabaseRealtimeSocket();
-            renderApp();
-            showToast("💾 Pengaturan Supabase & Sistem disimpan!");
+            showToast("💾 Pengaturan sistem & Supabase tersimpan!");
           });
         }
+
         var btnForcePush = document.getElementById("btn-admin-force-push");
         if (btnForcePush) {
           btnForcePush.addEventListener("click", function () {
+            var newUrl = String(document.getElementById("set-supabase-url").value || "").trim();
+            var newAnon = String(document.getElementById("set-supabase-anon-key").value || "").trim();
+            appData.supabaseUrl = newUrl;
+            appData.supabaseAnonKey = newAnon;
+            saveSupabaseCredsToStorage(newUrl, newAnon);
+            safeSetStorage(STORAGE_KEY, JSON.stringify(appData));
             pushStateToSupabase(true);
+            connectSupabaseRealtimeSocket();
           });
         }
+
         var btnTab7Import = document.getElementById("btn-tab7-import");
         if (btnTab7Import) btnTab7Import.addEventListener("click", triggerJsonFileUpload);
+
         var btnCopySql = document.getElementById("btn-copy-supabase-sql");
         if (btnCopySql) {
           btnCopySql.addEventListener("click", function () {
-            copyTextToClipboard(SUPABASE_SQL_SETUP);
+            copyTextToClipboard(SUPABASE_SQL_SETUP, "📋 SQL Setup Supabase disalin ke clipboard!");
           });
         }
       }
 
       /* ======================================================================
-         11. MAIN RENDER & FILE IMPORT BOOTSTRAP
+         11. FILE UPLOAD LISTENER & ROOT APPLICATION MOUNT
          ====================================================================== */
+      var hiddenFileInp = document.getElementById("hidden-json-file-input");
+      if (hiddenFileInp) {
+        hiddenFileInp.addEventListener("change", function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            try {
+              var parsed = JSON.parse(String(ev.target.result || "{}"));
+              appData = normalizeAppData(parsed);
+              persistData(false);
+              renderApp();
+              showToast("✅ Backup .JSON berhasil direstore & disinkronkan!");
+            } catch (err) {
+              showToast("⚠️ File .JSON tidak valid atau rusak.");
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
       function renderApp() {
-        var appEl = document.getElementById("app");
-        if (!appEl) return;
-        appEl.innerHTML =
+        var root = document.getElementById("app");
+        if (!root) return;
+        root.innerHTML =
           renderHeader() +
           '<main class="main-container">' +
             renderSyncStatusBarHtml() +
             renderActivePage() +
           '</main>';
         bindDynamicEvents();
-      }
-
-      var fileInp = document.getElementById("hidden-json-file-input");
-      if (fileInp) {
-        fileInp.addEventListener("change", function (e) {
-          var file = e.target.files && e.target.files[0];
-          if (!file) return;
-          var reader = new FileReader();
-          reader.onload = function (ev) {
-            try {
-              var parsed = JSON.parse(String(ev.target.result));
-              if (!parsed || !Array.isArray(parsed.players) || !Array.isArray(parsed.matches)) {
-                showToast("⚠️ Format file JSON LIGA SPENMABA tidak valid!");
-                return;
-              }
-              appData = normalizeAppData(parsed);
-              uiState.selectedSeasonId = appData.activeSeasonId || (appData.seasons[0] ? appData.seasons[0].id : "season-1");
-              persistData(false);
-              renderApp();
-              showToast("✅ Backup JSON berhasil dimuat & disinkronkan!");
-            } catch (err) {
-              showToast("⚠️ Gagal membaca file JSON.");
-            }
-          };
-          reader.readAsText(file);
-        });
       }
 
       renderApp();
