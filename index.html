@@ -885,9 +885,138 @@
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* ========================================================================
+       7. VIDEO INTRO TITLE SCREEN & FLOATING MINI AUDIO PLAYER
+       ======================================================================== */
+    #spenmaba-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #060b14;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    #spenmaba-intro.hidden-intro {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #spenmaba-intro video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.55;
+    }
+    .intro-overlay {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 24px;
+      color: #f8fafc;
+      max-width: 680px;
+    }
+    .intro-badge {
+      font-size: clamp(1.8rem, 5vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.85);
+      color: #ffffff;
+    }
+    .intro-sub {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: var(--sky);
+      margin-top: 4px;
+    }
+    .intro-prompt {
+      margin-top: 24px;
+      font-size: clamp(0.92rem, 2.2vw, 1.2rem);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--gold-bright);
+      animation: blinkPrompt 1.2s infinite;
+    }
+    #intro-skip-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 10000;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    @keyframes blinkPrompt {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    #spenmaba-mini-player {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 800;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    #spenmaba-mini-player button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    #spenmaba-mini-player button:hover {
+      background: #334155;
+    }
   </style>
 </head>
 <body>
+  <div id="spenmaba-intro" role="dialog" aria-label="Intro LIGA SPENMABA">
+    <video id="intro-video" autoplay muted loop playsinline></video>
+    <div class="intro-overlay">
+      <div class="intro-badge">LIGA SPENMABA</div>
+      <div class="intro-sub">PES 2017 CHAMPIONSHIP</div>
+      <div class="intro-prompt">PRESS ANY KEY / KETUK LAYAR UNTUK MASUK</div>
+    </div>
+    <button id="intro-skip-btn" type="button">Lewati Intro →</button>
+  </div>
+
+  <div id="spenmaba-mini-player" aria-label="Pemutar Musik">
+    <button id="mp-toggle" type="button" title="Putar/Jeda">▶</button>
+    <span id="mp-title" style="max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Musik Latar</span>
+    <button id="mp-next" type="button" title="Lagu Berikutnya">⏭</button>
+    <button id="mp-mute" type="button" title="Mute/Unmute">🔊</button>
+    <audio id="mp-audio" preload="none"></audio>
+  </div>
+
   <div id="app"></div>
   <div id="modal-root"></div>
   <div id="toast-root"></div>
@@ -1131,7 +1260,8 @@
         supabaseAnonKey: DEFAULT_SUPABASE_ANON_KEY,
         rankingStartSeasonId: "season-1",
         adminPin: "12345",
-        pinChangeLogs: []
+        pinChangeLogs: [],
+        media: { introEnabled: true, introUrl: "", playlist: [], currentIndex: 0 }
       };
 
       function getSavedSupabaseCreds() {
@@ -1179,8 +1309,13 @@
         if (!Array.isArray(copy.funFacts)) copy.funFacts = deepClone(DEFAULT_BACKUP_DATA.funFacts);
         if (!Array.isArray(copy.adminUpdates)) copy.adminUpdates = deepClone(DEFAULT_BACKUP_DATA.adminUpdates);
         if (!Array.isArray(copy.pinChangeLogs)) copy.pinChangeLogs = [];
+        if (!copy.seasonClubs || typeof copy.seasonClubs !== "object") copy.seasonClubs = {};
         if (!copy.hofConfig) copy.hofConfig = { rajaName: "", rajaDesc: "", goldenBootName: "", goldenBootDesc: "", pioneerName: "", pioneerDesc: "" };
         if (!copy.adminPin) copy.adminPin = "12345";
+        if (!copy.media || typeof copy.media !== "object") copy.media = { introEnabled: true, introUrl: "", playlist: [], currentIndex: 0 };
+        if (!Array.isArray(copy.media.playlist)) copy.media.playlist = [];
+        if (typeof copy.media.currentIndex !== "number") copy.media.currentIndex = 0;
+        if (copy.media.introEnabled === undefined) copy.media.introEnabled = true;
         if (!copy.driveUrl) copy.driveUrl = DEFAULT_BACKUP_DATA.driveUrl;
         if (!copy.jsonDownloadUrl) copy.jsonDownloadUrl = DEFAULT_BACKUP_DATA.jsonDownloadUrl;
 
@@ -1523,6 +1658,21 @@
         return appData.players.filter(function (p) {
           return p.active !== false && p.roleMode !== "predictor_only";
         });
+      }
+
+      function getPlayerSeasonClub(player, seasonId, category) {
+        if (!player) return "-";
+        var sid = seasonId || uiState.selectedSeasonId || appData.activeSeasonId;
+        var sc = (appData.seasonClubs && appData.seasonClubs[sid] && appData.seasonClubs[sid][player.id]) || null;
+        if (sc) {
+          if (category === "liga" && sc.liga && String(sc.liga).trim()) return String(sc.liga).trim();
+          if (category === "eksibisi" && sc.eksibisi && String(sc.eksibisi).trim()) return String(sc.eksibisi).trim();
+          if (category === "ranking") {
+            if (sc.liga && String(sc.liga).trim()) return String(sc.liga).trim();
+            if (sc.eksibisi && String(sc.eksibisi).trim()) return String(sc.eksibisi).trim();
+          }
+        }
+        return player.club || "-";
       }
 
       function getOrderedMatches(seasonId, categoryFilter) {
@@ -2331,7 +2481,7 @@
                   '<div style="font-weight:800;color:#fff;font-size:12.5px;white-space:normal;line-height:1.25;">' + escapeHtml(r.player.name) + '</div>' +
                   (r.rank === 1 ? '<div style="margin-top:4px;"><span class="raja-badge">👑 Raja SPENMABA</span></div>' : '') +
                 '</td>' +
-                '<td class="align-left" style="color:var(--gold-bright);font-weight:700;">' + escapeHtml(r.player.club || "-") + '</td>' +
+                '<td class="align-left" style="color:var(--gold-bright);font-weight:700;">' + escapeHtml(getPlayerSeasonClub(r.player, uiState.selectedSeasonId, "ranking")) + '</td>' +
                 '<td style="font-weight:700;">' + r.played + '</td>' +
                 '<td style="color:#34d399;font-weight:800;">' + r.won + '</td>' +
                 '<td style="color:#38bdf8;font-weight:700;">' + r.drawn + '</td>' +
@@ -2396,7 +2546,7 @@
                   '<div style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:var(--gold-bright);text-transform:uppercase;">' + bannerTitle + '</div>' +
                   '<div style="display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;margin-top:2px;">' +
                     '<span style="font-size:clamp(18px,4.5vw,24px);font-weight:900;color:#fff;">' + escapeHtml(topPlayer.player.name) + '</span>' +
-                    '<span style="font-size:12.5px;color:var(--text-muted);font-weight:600;">(' + escapeHtml(topPlayer.player.club || "-") + ')</span>' +
+                    '<span style="font-size:12.5px;color:var(--text-muted);font-weight:600;">(' + escapeHtml(getPlayerSeasonClub(topPlayer.player, uiState.selectedSeasonId, isLiga ? "liga" : "eksibisi")) + ')</span>' +
                   '</div>' +
                 '</div>' +
               '</div>' +
@@ -2423,7 +2573,7 @@
                 '<div style="font-weight:800;color:#fff;font-size:12.5px;white-space:normal;line-height:1.25;">' + escapeHtml(r.player.name) + '</div>' +
                 (r.rank === 1 ? '<div style="margin-top:4px;"><span class="raja-badge">' + rajaPillText + '</span></div>' : '') +
               '</td>' +
-              '<td class="align-left" style="color:var(--gold-bright);font-weight:700;">' + escapeHtml(r.player.club || "-") + '</td>' +
+              '<td class="align-left" style="color:var(--gold-bright);font-weight:700;">' + escapeHtml(getPlayerSeasonClub(r.player, uiState.selectedSeasonId, isLiga ? "liga" : "eksibisi")) + '</td>' +
               '<td style="font-weight:700;">' + r.played + '</td>' +
               '<td style="color:#34d399;font-weight:800;">' + r.won + '</td>' +
               '<td style="color:#38bdf8;font-weight:700;">' + r.drawn + '</td>' +
@@ -3507,11 +3657,47 @@
                   return (
                     '<div style="background:#0b1120;border:1px solid var(--border-subtle);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
                       '<div><strong>' + escapeHtml(s.name) + '</strong> <span style="font-size:11.5px;color:var(--text-muted);">(' + escapeHtml(s.status) + ')</span></div>' +
-                      '<button type="button" class="btn btn-dark btn-sm btn-activate-season" data-sid="' + escapeHtml(s.id) + '">Pilih Aktif</button>' +
+                      '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<button type="button" class="btn btn-dark btn-sm btn-activate-season" data-sid="' + escapeHtml(s.id) + '">Pilih Aktif</button>' +
+                        '<button type="button" class="btn btn-amber-outline btn-sm btn-delete-season" data-sid="' + escapeHtml(s.id) + '">Hapus Arsip</button>' +
+                      '</div>' +
                     '</div>'
                   );
                 }).join("") +
               '</div>' +
+            '</div>' +
+            '<div class="card-alt" style="margin-top:14px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+                '<div>' +
+                  '<h3 style="font-size:14.5px;font-weight:900;color:var(--gold-bright);">⚽ Edit Klub Musim Pemain (Aktif di Klasemen)</h3>' +
+                  '<div style="font-size:11.5px;color:var(--text-muted);">Atur klub/tim berbeda untuk masing-masing pemain pada klasemen <strong>Liga</strong> &amp; <strong>Eksibisi</strong> di musim <strong>' + escapeHtml(activeSeason.name) + '</strong>.</div>' +
+                '</div>' +
+                '<select id="admin-club-season-select" class="select-pill" style="width:auto;min-width:190px;">' +
+                  appData.seasons.map(function (s) {
+                    return '<option value="' + escapeHtml(s.id) + '" ' + (s.id === activeSeason.id ? "selected" : "") + '>' + escapeHtml(s.name) + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<form id="admin-season-clubs-form" data-sid="' + escapeHtml(activeSeason.id) + '" style="display:flex;flex-direction:column;gap:10px;">' +
+                '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                  getCompetingPlayers().map(function (p) {
+                    var ligaClub = getPlayerSeasonClub(p, activeSeason.id, "liga");
+                    var eksClub = getPlayerSeasonClub(p, activeSeason.id, "eksibisi");
+                    if (ligaClub === "-") ligaClub = "";
+                    if (eksClub === "-") eksClub = "";
+                    return (
+                      '<div style="background:#0b1120;border:1px solid var(--border-subtle);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(150px, 1.2fr) minmax(140px, 1fr) minmax(140px, 1fr);gap:10px;align-items:center;">' +
+                        '<div><strong style="color:#fff;font-size:13px;">' + escapeHtml(p.name) + '</strong><div style="font-size:11px;color:var(--text-muted);">Default: ' + escapeHtml(p.club || "-") + '</div></div>' +
+                        '<div><label class="field-label field-label-gold" style="margin-bottom:3px;">Klub Musim Liga</label><input type="text" name="ligaClub_' + escapeHtml(p.id) + '" value="' + escapeHtml(ligaClub) + '" placeholder="Klub Liga..." class="input-ctrl" style="min-height:36px;padding:7px 10px;font-size:12.5px;" /></div>' +
+                        '<div><label class="field-label" style="margin-bottom:3px;color:#38bdf8;">Klub Musim Eksibisi</label><input type="text" name="eksibisiClub_' + escapeHtml(p.id) + '" value="' + escapeHtml(eksClub) + '" placeholder="Klub Eksibisi..." class="input-ctrl" style="min-height:36px;padding:7px 10px;font-size:12.5px;" /></div>' +
+                      '</div>'
+                    );
+                  }).join("") +
+                '</div>' +
+                '<div style="display:flex;justify-content:flex-end;margin-top:4px;">' +
+                  '<button type="submit" class="btn btn-gold">💾 Simpan Klub Musim Ini</button>' +
+                '</div>' +
+              '</form>' +
             '</div>';
         } else if (uiState.adminTab === 6) {
           var hof = appData.hofConfig || {};
@@ -3593,6 +3779,37 @@
                   '<button type="button" class="btn btn-blue" id="btn-admin-force-push">☁️ Push ke Supabase</button>' +
                   '<button type="button" class="btn btn-dark" id="btn-tab7-import">📁 Import .JSON</button>' +
                   '<button type="submit" class="btn btn-gold">💾 Simpan Pengaturan</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="card" style="background:#070b14;margin-top:4px;border-color:rgba(245,158,11,0.35);">' +
+                '<div style="font-size:13.5px;font-weight:900;color:var(--gold-bright);margin-bottom:10px;">🎬 Video Intro &amp; Musik Latar (Supabase Storage: <code>liga-media</code>)</div>' +
+                '<label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12.5px;color:#e2e8f0;cursor:pointer;">' +
+                  '<input type="checkbox" id="cfg-intro-enabled" ' + (appData.media && appData.media.introEnabled !== false ? "checked" : "") + ' />' +
+                  '<span>Aktifkan Video Intro (PRESS ANY KEY) saat membuka website</span>' +
+                '</label>' +
+                '<div class="grid-2" style="margin-bottom:10px;">' +
+                  '<div><label class="field-label">URL / File MP4 Video Intro</label><input type="url" id="cfg-intro-url" value="' + escapeHtml((appData.media && appData.media.introUrl) || "") + '" placeholder="https://.../intro.mp4" class="input-ctrl" style="margin-bottom:6px;" /><input type="file" id="upload-intro-file" accept="video/mp4" class="input-ctrl" style="padding:7px 10px;font-size:12px;" /></div>' +
+                  '<div style="display:flex;flex-direction:column;justify-content:flex-end;gap:6px;"><button type="button" id="btn-upload-intro" class="btn btn-gold" style="width:100%;">⬆️ Upload / Simpan MP4 Intro</button><button type="button" id="btn-preview-intro" class="btn btn-dark btn-sm" style="width:100%;">▶ Putar Ulang Intro</button></div>' +
+                '</div>' +
+                '<div class="grid-3" style="margin-bottom:10px;">' +
+                  '<input type="text" id="cfg-music-title" placeholder="Judul lagu MP3..." class="input-ctrl" />' +
+                  '<input type="file" id="upload-music-file" accept="audio/mpeg,audio/mp3" class="input-ctrl" style="padding:7px 10px;font-size:12px;" />' +
+                  '<button type="button" id="btn-upload-music" class="btn btn-emerald" style="width:100%;">🎵 Upload MP3 ke Playlist</button>' +
+                '</div>' +
+                '<div id="music-playlist-ui" style="display:flex;flex-direction:column;gap:6px;">' +
+                  (((appData.media && appData.media.playlist) || []).length === 0
+                    ? '<div style="font-size:12px;color:var(--text-muted);">Belum ada lagu MP3 di playlist.</div>'
+                    : (appData.media.playlist || []).map(function (item, idx) {
+                        return (
+                          '<div style="background:#0f172a;border:1px solid var(--border-subtle);border-radius:10px;padding:7px 11px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">' +
+                            '<span><strong>' + (idx + 1) + '.</strong> ' + escapeHtml(item.title || "Track MP3") + '</span>' +
+                            '<div style="display:flex;gap:6px;">' +
+                              '<button type="button" class="btn btn-blue btn-sm btn-play-track" data-idx="' + idx + '">Putar</button>' +
+                              '<button type="button" class="btn btn-amber-outline btn-sm btn-del-track" data-idx="' + idx + '">Hapus</button>' +
+                            '</div>' +
+                          '</div>'
+                        );
+                      }).join("")) +
                 '</div>' +
               '</div>' +
               '<div class="card" style="background:#070b14;margin-top:4px;">' +
@@ -4255,6 +4472,69 @@
             showToast("🏆 Musim baru berhasil dibuat & diaktifkan!");
           });
         }
+        document.querySelectorAll(".btn-delete-season").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var sid = btn.getAttribute("data-sid");
+            var s = getSeasonById(sid);
+            if (!s) return;
+            if ((appData.seasons || []).length <= 1) {
+              showToast("⚠️ Minimal harus tersisa 1 musim aktif!");
+              return;
+            }
+            if (!confirm('Hapus arsip "' + s.name + '"? Data pertandingan & poin pada musim ini akan ikut terhapus.')) return;
+            if (!confirm('Konfirmasi terakhir: hapus permanen "' + s.name + '"? (Backup JSON akan otomatis diunduh)')) return;
+            try {
+              var deletedMatches = (appData.matches || []).filter(function (m) { return m.seasonId === sid; });
+              var blob = new Blob([JSON.stringify({ deletedAt: new Date().toISOString(), season: s, matches: deletedMatches }, null, 2)], { type: "application/json" });
+              var u = URL.createObjectURL(blob);
+              var a = document.createElement("a");
+              a.href = u;
+              a.download = "backup_arsip_" + sid + ".json";
+              a.click();
+              URL.revokeObjectURL(u);
+            } catch (err) {}
+            appData.seasons = (appData.seasons || []).filter(function (x) { return x.id !== sid; });
+            appData.matches = (appData.matches || []).filter(function (m) { return m.seasonId !== sid; });
+            if (appData.activeSeasonId === sid) {
+              appData.activeSeasonId = appData.seasons[0].id;
+              uiState.selectedSeasonId = appData.seasons[0].id;
+            }
+            persistData(false);
+            renderApp();
+            showToast("🗑️ Arsip dihapus & backup JSON otomatis terunduh.");
+          });
+        });
+
+        var clubSeasonSel = document.getElementById("admin-club-season-select");
+        if (clubSeasonSel) {
+          clubSeasonSel.addEventListener("change", function () {
+            uiState.selectedSeasonId = clubSeasonSel.value;
+            renderApp();
+          });
+        }
+
+        var seasonClubsForm = document.getElementById("admin-season-clubs-form");
+        if (seasonClubsForm) {
+          seasonClubsForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var sid = seasonClubsForm.getAttribute("data-sid") || uiState.selectedSeasonId;
+            if (!appData.seasonClubs || typeof appData.seasonClubs !== "object") appData.seasonClubs = {};
+            if (!appData.seasonClubs[sid]) appData.seasonClubs[sid] = {};
+            var fd = new FormData(seasonClubsForm);
+            getCompetingPlayers().forEach(function (p) {
+              var lClub = String(fd.get("ligaClub_" + p.id) || "").trim();
+              var eClub = String(fd.get("eksibisiClub_" + p.id) || "").trim();
+              appData.seasonClubs[sid][p.id] = {
+                liga: lClub,
+                eksibisi: eClub
+              };
+            });
+            persistData(false);
+            renderApp();
+            showToast("💾 Klub musim Liga & Eksibisi berhasil diperbarui!");
+          });
+        }
+
         document.querySelectorAll(".btn-activate-season").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var sid = btn.getAttribute("data-sid");
@@ -4363,6 +4643,99 @@
         var btnTab7Import = document.getElementById("btn-tab7-import");
         if (btnTab7Import) btnTab7Import.addEventListener("click", triggerJsonFileUpload);
 
+        var cfgIntroEnabled = document.getElementById("cfg-intro-enabled");
+        if (cfgIntroEnabled) {
+          cfgIntroEnabled.addEventListener("change", function (e) {
+            appData.media = appData.media || { introEnabled: true, introUrl: "", playlist: [], currentIndex: 0 };
+            appData.media.introEnabled = e.target.checked;
+            persistData(false);
+            showToast("✓ Pengaturan video intro disimpan.");
+          });
+        }
+
+        var btnPreviewIntro = document.getElementById("btn-preview-intro");
+        if (btnPreviewIntro) {
+          btnPreviewIntro.addEventListener("click", function () {
+            var iEl = document.getElementById("spenmaba-intro");
+            var vEl = document.getElementById("intro-video");
+            if (iEl) iEl.classList.remove("hidden-intro");
+            if (vEl && appData.media && appData.media.introUrl) {
+              vEl.src = appData.media.introUrl;
+              vEl.play().catch(function () {});
+            }
+          });
+        }
+
+        var btnUploadIntro = document.getElementById("btn-upload-intro");
+        if (btnUploadIntro) {
+          btnUploadIntro.addEventListener("click", function () {
+            var fInp = document.getElementById("upload-intro-file");
+            var uInp = document.getElementById("cfg-intro-url");
+            var file = fInp && fInp.files ? fInp.files[0] : null;
+            var urlVal = uInp ? uInp.value.trim() : "";
+            if (file) {
+              uploadToLigaMediaBucket(file, "intro").then(function (pubUrl) {
+                appData.media.introUrl = pubUrl;
+                var vEl = document.getElementById("intro-video");
+                if (vEl) vEl.src = pubUrl;
+                if (uInp) uInp.value = pubUrl;
+                persistData(false);
+                showToast("🎬 Video intro MP4 berhasil di-upload ke Supabase!");
+              }).catch(function (err) {
+                showToast("⚠️ " + err.message);
+              });
+            } else if (urlVal) {
+              appData.media.introUrl = urlVal;
+              var vEl = document.getElementById("intro-video");
+              if (vEl) vEl.src = urlVal;
+              persistData(false);
+              showToast("🎬 URL Video intro berhasil disimpan!");
+            } else {
+              showToast("⚠️ Pilih file MP4 atau isi URL video intro terlebih dahulu.");
+            }
+          });
+        }
+
+        var btnUploadMusic = document.getElementById("btn-upload-music");
+        if (btnUploadMusic) {
+          btnUploadMusic.addEventListener("click", function () {
+            var fInp = document.getElementById("upload-music-file");
+            var tInp = document.getElementById("cfg-music-title");
+            var file = fInp && fInp.files ? fInp.files[0] : null;
+            if (!file) {
+              showToast("⚠️ Pilih file MP3 terlebih dahulu.");
+              return;
+            }
+            var title = (tInp && tInp.value.trim()) ? tInp.value.trim() : file.name.replace(/\.mp3$/i, "");
+            uploadToLigaMediaBucket(file, "music").then(function (pubUrl) {
+              appData.media = appData.media || { introEnabled: true, introUrl: "", playlist: [], currentIndex: 0 };
+              appData.media.playlist.push({ title: title, url: pubUrl });
+              persistData(false);
+              renderApp();
+              showToast("🎵 Lagu MP3 berhasil di-upload ke Supabase!");
+            }).catch(function (err) {
+              showToast("⚠️ " + err.message);
+            });
+          });
+        }
+
+        document.querySelectorAll(".btn-play-track").forEach(function (b) {
+          b.addEventListener("click", function () {
+            appData.media.currentIndex = Number(b.getAttribute("data-idx"));
+            playMiniTrack();
+          });
+        });
+
+        document.querySelectorAll(".btn-del-track").forEach(function (b) {
+          b.addEventListener("click", function () {
+            appData.media.playlist.splice(Number(b.getAttribute("data-idx")), 1);
+            appData.media.currentIndex = 0;
+            persistData(false);
+            renderApp();
+            showToast("🗑️ Lagu dihapus dari playlist.");
+          });
+        });
+
         var btnCopySql = document.getElementById("btn-copy-supabase-sql");
         if (btnCopySql) {
           btnCopySql.addEventListener("click", function () {
@@ -4407,7 +4780,104 @@
         bindDynamicEvents();
       }
 
+      /* ======================================================================
+         12. INTRO TITLE SCREEN, MINI AUDIO PLAYER & SUPABASE STORAGE (liga-media)
+         ====================================================================== */
+      var MEDIA_BUCKET = "liga-media";
+
+      function uploadToLigaMediaBucket(file, folder) {
+        var cfg = getActiveSupabaseConfig();
+        var safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        var path = folder + "/" + Date.now() + "_" + safeName;
+        return fetch(cfg.url + "/storage/v1/object/" + MEDIA_BUCKET + "/" + path, {
+          method: "POST",
+          headers: {
+            "apikey": cfg.anonKey,
+            "Authorization": "Bearer " + cfg.anonKey,
+            "Content-Type": file.type || "application/octet-stream"
+          },
+          body: file
+        }).then(function (res) {
+          if (!res.ok) throw new Error("Upload gagal (HTTP " + res.status + "). Pastikan SQL bucket 'liga-media' sudah dijalankan.");
+          return cfg.url + "/storage/v1/object/public/" + MEDIA_BUCKET + "/" + path;
+        });
+      }
+
+      function playMiniTrack() {
+        var aEl = document.getElementById("mp-audio");
+        var tEl = document.getElementById("mp-toggle");
+        var titleEl = document.getElementById("mp-title");
+        if (!aEl || !appData.media || !appData.media.playlist || !appData.media.playlist.length) return;
+        var idx = appData.media.currentIndex || 0;
+        var track = appData.media.playlist[idx % appData.media.playlist.length];
+        if (!track || !track.url) return;
+        aEl.src = track.url;
+        if (titleEl) titleEl.textContent = track.title || "Track MP3";
+        aEl.play().then(function () {
+          if (tEl) tEl.textContent = "❚❚";
+        }).catch(function () {
+          if (tEl) tEl.textContent = "▶";
+        });
+      }
+
+      function initIntroAndMiniPlayer() {
+        var introEl = document.getElementById("spenmaba-intro");
+        var videoEl = document.getElementById("intro-video");
+        var skipBtn = document.getElementById("intro-skip-btn");
+        var aEl = document.getElementById("mp-audio");
+        var tEl = document.getElementById("mp-toggle");
+        var nEl = document.getElementById("mp-next");
+        var mEl = document.getElementById("mp-mute");
+
+        function dismissIntro() {
+          if (!introEl || introEl.classList.contains("hidden-intro")) return;
+          introEl.classList.add("hidden-intro");
+          if (videoEl) videoEl.pause();
+          playMiniTrack();
+        }
+
+        if (appData.media && appData.media.introEnabled === false) {
+          if (introEl) introEl.classList.add("hidden-intro");
+        } else if (appData.media && appData.media.introUrl && videoEl) {
+          videoEl.src = appData.media.introUrl;
+        }
+
+        if (introEl) introEl.addEventListener("click", dismissIntro);
+        if (skipBtn) skipBtn.addEventListener("click", function (e) { e.stopPropagation(); dismissIntro(); });
+        window.addEventListener("keydown", dismissIntro, { once: true });
+
+        if (tEl && aEl) {
+          tEl.addEventListener("click", function () {
+            if (aEl.paused) {
+              if (!aEl.src) playMiniTrack();
+              else aEl.play().catch(function () {});
+              tEl.textContent = "❚❚";
+            } else {
+              aEl.pause();
+              tEl.textContent = "▶";
+            }
+          });
+        }
+        if (nEl) {
+          nEl.addEventListener("click", function () {
+            if (!appData.media || !appData.media.playlist || !appData.media.playlist.length) return;
+            appData.media.currentIndex = ((appData.media.currentIndex || 0) + 1) % appData.media.playlist.length;
+            playMiniTrack();
+          });
+        }
+        if (mEl && aEl) {
+          mEl.addEventListener("click", function () {
+            aEl.muted = !aEl.muted;
+            mEl.textContent = aEl.muted ? "🔇" : "🔊";
+          });
+        }
+        if (aEl && nEl) {
+          aEl.addEventListener("ended", function () { nEl.click(); });
+        }
+      }
+
       renderApp();
+      initIntroAndMiniPlayer();
       startSupabaseSyncLoop();
     });
   </script>
